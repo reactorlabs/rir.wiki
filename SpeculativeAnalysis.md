@@ -172,10 +172,10 @@ f <- function (foo) {
     delayedCheck = quote(
         GLOBAL <- 1
         specWrapper(unquote(foo), unquote(doNotLeak))
-        return(0))
+        return 0)
     assume(checkDoesNotAbort(delayedCheck))
     foo(doNotLeak)
-    return(0)
+    return 0
 }
 ```
 
