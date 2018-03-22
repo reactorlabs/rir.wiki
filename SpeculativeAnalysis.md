@@ -41,7 +41,9 @@ f <- function(foo) {
 }
 ```
 
-Note, that with `(foo == wellBehaved || doesNotAlter("x", foo))` there exists a check that is both efficient and as weak as possible.
+Let's call the sum of all conditions, such as `doesNotAlter`, the *spec* that `foo` needs to adhere to.
+Note, checking the spec is probably expensive.
+But, with `(foo == wellBehaved || doesNotAlter("x", foo))` there exists a check that is both efficient and as weak as possible.
 
 
 ## Specs
