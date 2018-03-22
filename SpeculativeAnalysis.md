@@ -78,6 +78,7 @@ x <- 1   ---[x==1]--|                                   |---[??]--->   x
 
 Obviously, the fact we need about `x` is lost at the merge between `wellBehaved` and `foo`.
 We can see this by looking at the difference between the results of an optimistic analysis and a conservative analysis.
+To get an optimistic analysis, we just replace `foo` with `abort`.
 
 ```
 Optimistic Analysis
@@ -90,7 +91,9 @@ x <- 1   ---[x==1]--|                                    |---[x=1]--->   x
 
 
 
-To find a minimal spec, we need to back-propagate facts about `x`, that we used in optimizations.
+To find a minimal spec, we need to back-propagate facts, that we used in optimizations.
+In this case we find that `foo()` needs to produce a state where `x=1`.
+We can wrap the call to foo in a spec that enforces this.
 
 
 ```
