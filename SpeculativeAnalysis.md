@@ -149,22 +149,28 @@ f <- function (foo) {
     assume(checkDoesNotAbort(delayedSpec))
     foo(doNotLeak)
 }
-f(function(x) if (GLOBAL != 1) leak(x))
+
+aFoo <- function(x) if (GLOBAL != 1) leak(x)
+f(aFoo)
 ```
 
 In this case the function `foo` does not leak the argument, but our analysis cannot know, without also considering the body of `f`.
 So, we also want to include some context.
 
 Maybe a solution would be to partially evaluate f and then analyze the residual function.
+Conceptually, such a solution would behave along those lines:
 
 ```
-f <- function (foo) {
-    GLOBAL <- 1
-    foo(highlySensitiveDoNotLeak)
-}
-aFoo <- function(x) if (GLOBAL != 1) leak(x)
-assume(checkDoesNotAbort(f[aFoo/foo]))
-f(aFoo)
+defmacro F (check)
+    function (foo) {
+        GLOBAL <- 1
+        check
+        foo(highlySensitiveDoNotLeak)
+    }
+
+fWithSpec <- F(specWrapper(foo))
+
+f <- F(assume(checkDoesNotAbort(quote(fWithSpec(unquote(foo))))))
 ```
 
 Note that for this we need to make an additional correctness argument, since this optimized version of the function `f` is not the same as the source version.
