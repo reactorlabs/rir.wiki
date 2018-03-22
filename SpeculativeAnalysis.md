@@ -17,7 +17,7 @@ illBehaved <- function() assign("x", 666, sys.frame())
 f(wellBehaved)
 ```
 
-We would like to constant propagate `x <- 1`. But it only work for `foo` being `wellBehaved`, not if it is `illBehaved`.
+We would like to constant propagate `x <- 1`. But, it's only correct in case `foo` being `wellBehaved`, not if it is `illBehaved`.
 To solve this issue we can place a guard:
 
 ```
@@ -28,10 +28,10 @@ f <- function(foo) {
 }
 ```
 
-That works, but is overly restrictive.
-For example it will fail for `f(function()42)` even though this argument is in a sense well behaved too.
+That works, but is overly conservative.
+For example it will fail for `f(function()42)` even though the function we pass is in a sense well behaved too.
 
-What we want instead is a sufficient condition on `foo` for our optimization to still be correct.
+What we want instead is a condition on `foo`, that is sufficient for our optimization to still be correct.
 
 ```
 f <- function(foo) {
@@ -41,7 +41,7 @@ f <- function(foo) {
 }
 ```
 
-(Note, that with `foo == wellBehaved || doesNotAlter("x", foo)`we have a check that is both efficient and as weak as possible).
+Note, that with `(foo == wellBehaved || doesNotAlter("x", foo))` there exists a check that is both efficient and as weak as possible.
 
 
 ## Specs
@@ -54,10 +54,12 @@ There are a number of properties that we want form it:
 * We can verify it at runtime
 * For practical reasons: Once we verified it, there is a quick check
 
-If we think in terms of static analysis, then the above case represents itself roughly like this:
+### From Static Analysis
+
+If we think in terms of static analysis, then the above function `f` can be analyzed as follows:
 
 ```
-x <- 1   ---[x==1]--->   foo()   ---[???]--->   x
+x <- 1   ---[x=1]--->   foo()   ---[??]--->   x
 ```
 
 Adding our hunch about `foo` being `wellBehaved`, while staying conservative, we get the following:
@@ -65,11 +67,11 @@ Adding our hunch about `foo` being `wellBehaved`, while staying conservative, we
 ```
 Conservative Analysis:
 
-                      .-->   wellBehaved()   ---[x==1]--.
-                     /                                   \
-x <- 1   ---[x==1]--|                                     |---[???]--->   x
-                     \                                   /
-                      `-->   foo()   -----------[???]---’
+                      .-->   wellBehaved()   --[x=1]--.
+                     /                                 \
+x <- 1   ---[x==1]--|                                   |---[??]--->   x
+                     \                                 /
+                      `-->   foo()   ----------[??]---’
 ```
 
 Obviously, the fact we need about `x` is lost at the merge between `wellBehaved` and `foo`.
@@ -77,11 +79,11 @@ We can see this by looking at the difference between the results of an optimisti
 
 ```
 Optimistic Analysis
-                      .-->   wellBehaved()   ---[x==1]--.
-                     /                                   \
-x <- 1   ---[x==1]--|                                     |---[x==1]--->   1
-                     \                                   /
-                      `-->   abort()   ---------[⊥]-----’
+                      .-->   wellBehaved()   ---[x=1]--.
+                     /                                  \
+x <- 1   ---[x==1]--|                                    |---[x=1]--->   x
+                     \                                  /
+                      `-->   abort()   ---------[⊥]----’
 ```
 
 
@@ -90,20 +92,19 @@ To find a minimal spec, we need to back-propagate facts about `x`, that we used 
 
 
 ```
-                      .-->   wellBehaved()   -------[x==1]--------.
-                     /                                             \
-x <- 1   ---[x==1]--|                                               |---[x==1, ???]--->   x
-                     \                                             /
-                      `-->   specWrapper(foo())  ---[x==⊥, ???]---’
+                     .->  wellBehaved()  ---------[x=1]------.
+                    /                                         \
+x <- 1   --[x==1]--|                                           |--[x=1, ??]-->   x
+                    \                                         /
+                     `-->  specWrapper(foo())  ---[x=1, ??]--’
 ```
 
-where
+Concretely, we could use the following spec:
 
 ```
 specWrapper <- function(contextInterference) {
-    *tmp* <- x
     contextInterference()
-    if (x != *tmp*)
+    if (x != 1)
         abort()
 }
 ```
@@ -120,14 +121,28 @@ specWrapper <- function(contextInterference, arg) {
 specWrapper(foo, highlySensitiveDoNotLeak)
 ```
 
-More realistically in the case of a compiler, we might want to assert that a function does not print anything, does not alter the heap, and so on.
-All of those are effects, which, when detected retroactively, it's too late.
+More realistically, in the case of a compiler, we might want to assert that a function does not print anything, does not alter the heap, and so on.
+All of those are effects, which, when detected retroactively, can't be undone.
 
-But we can say, that a function satisfies a spec, if we can statically prove that the `specWrapper` does not abort.
-And, even though this is a static analysis, we can delay it and plug in the result dynamically:
+On the other hand we can show, that a function satisfies a spec, by statically proving that the `specWrapper` does not abort.
+And, even though this is a static analysis, we can delay it and plug in the values dynamically:
 
 ```
 delayedCheck = quote(specWrapper(unquote(foo), unquote(highlySensitiveDoNotLeak)))
 assume(checkDoesNotAbort(delayedSpec))
 foo(highlySensitiveDoNotLeak)
 ```
+
+That's better, but still fails to often.
+
+```
+f <- function (foo) {
+    GLOBAL <- 1
+    delayedCheck = quote(specWrapper(unquote(foo), unquote(highlySensitiveDoNotLeak)))
+    assume(checkDoesNotAbort(delayedSpec))
+    foo(highlySensitiveDoNotLeak)
+}
+f(function(x) if (GLOBAL != 1) leak(x))
+```
+
+Somehow we need the current analysis context as well, something like `assume(checkDoesNotAbort(delayedSpec, analysisContextHere()))`.
