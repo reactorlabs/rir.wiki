@@ -125,7 +125,12 @@ More realistically, in the case of a compiler, we might want to assert that a fu
 All of those are effects, which, when detected retroactively, can't be undone.
 
 On the other hand we can show, that a function satisfies a spec, by statically proving that the `specWrapper` does not abort.
-And, even though this is a static analysis, we can delay it and plug in the values dynamically:
+And, even though this is a static analysis, we can delay it and plug in the values dynamically.
+
+### Issues
+
+Let's try to come up with an implementation strategy.
+Given a static analysis `checkDoesNotAbort` which tries to statically prove that a given expression cannot reach `abort`.
 
 ```
 delayedCheck = quote(specWrapper(unquote(foo), unquote(highlySensitiveDoNotLeak)))
@@ -134,6 +139,7 @@ foo(highlySensitiveDoNotLeak)
 ```
 
 That's better, but still fails to often.
+If we just focus on the previously unknown piece `foo`, but disregard the context in which it is instantiated (i.e. `f`), we get a less precise result than initially. Consider:
 
 ```
 f <- function (foo) {
@@ -145,4 +151,14 @@ f <- function (foo) {
 f(function(x) if (GLOBAL != 1) leak(x))
 ```
 
-Somehow we need the current analysis context as well, something like `assume(checkDoesNotAbort(delayedSpec, analysisContextHere()))`.
+So, we also want to capture some context. Maybe:
+
+```
+f <- function (foo) {
+    GLOBAL <- 1
+    foo(highlySensitiveDoNotLeak)
+}
+aFoo <- function(x) if (GLOBAL != 1) leak(x)
+assume(checkDoesNotAbort(f[aFoo/foo]))
+f(aFoo)
+```
