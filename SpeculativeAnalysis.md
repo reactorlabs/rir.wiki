@@ -148,6 +148,7 @@ f <- function (foo) {
     delayedCheck = quote(specWrapper(unquote(foo), unquote(doNotLeak)))
     assume(checkDoesNotAbort(delayedSpec))
     foo(doNotLeak)
+    return 0
 }
 
 aFoo <- function(x) if (GLOBAL != 1) leak(x)
@@ -161,17 +162,17 @@ Maybe a solution would be to partially evaluate f and then analyze the residual 
 Conceptually, such a solution would behave along those lines:
 
 ```
-defmacro F (check)
-    function (foo) {
+f <- function (foo) {
+    GLOBAL <- 1
+    delayedCheck = quote(
         GLOBAL <- 1
-        check
-        foo(highlySensitiveDoNotLeak)
-    }
-
-fWithSpec <- F(specWrapper(foo))
-
-f <- F(assume(checkDoesNotAbort(quote(fWithSpec(unquote(foo))))))
+        specWrapper(unquote(foo), unquote(doNotLeak))
+        return(0))
+    assume(checkDoesNotAbort(delayedCheck))
+    foo(doNotLeak)
+    return(0)
+}
 ```
 
-Note that for this we need to make an additional correctness argument, since this optimized version of the function `f` is not the same as the source version.
-We partially analyze a source version `f`, then we optimize that function, we get `f'`, and finally, we refine the original analysis, but using `f'` instead.
+We probably do not want to keep a copy of the whole function for `delayedCheck`, but rather use the function itself.
+In any case, we need to argue why it should be possible to complete the original analysis on the optimized version of `f`.
