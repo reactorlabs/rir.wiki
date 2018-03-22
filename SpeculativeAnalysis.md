@@ -139,19 +139,23 @@ foo(highlySensitiveDoNotLeak)
 ```
 
 That's better, but still fails to often.
-If we just focus on the previously unknown piece `foo`, but disregard the context in which it is instantiated (i.e. `f`), we get a less precise result than initially. Consider:
+So far we just focus on the previously unknown piece `foo`, but disregard the context in which it is instantiated (i.e. `f`).
+Thus, we get a less precise result than we would have gotten, if we would have known `foo` statically. Consider:
 
 ```
 f <- function (foo) {
     GLOBAL <- 1
-    delayedCheck = quote(specWrapper(unquote(foo), unquote(highlySensitiveDoNotLeak)))
+    delayedCheck = quote(specWrapper(unquote(foo), unquote(doNotLeak)))
     assume(checkDoesNotAbort(delayedSpec))
-    foo(highlySensitiveDoNotLeak)
+    foo(doNotLeak)
 }
 f(function(x) if (GLOBAL != 1) leak(x))
 ```
 
-So, we also want to capture some context. Maybe:
+In this case the function `foo` does not leak the argument, but our analysis cannot know, without also considering the body of `f`.
+So, we also want to include some context.
+
+Maybe a solution would be to partially evaluate f and then analyze the residual function.
 
 ```
 f <- function (foo) {
@@ -162,3 +166,6 @@ aFoo <- function(x) if (GLOBAL != 1) leak(x)
 assume(checkDoesNotAbort(f[aFoo/foo]))
 f(aFoo)
 ```
+
+Note that for this we need to make an additional correctness argument, since this optimized version of the function `f` is not the same as the source version.
+We partially analyze a source version `f`, then we optimize that function, we get `f'`, and finally, we refine the original analysis, but using `f'` instead.
