@@ -137,6 +137,8 @@ And, even though this is a static analysis, we can delay it and plug in the valu
 
 > Guido: I lost the discussion so I may be saying something stupid. But usually guards are simple enough that can be tested at run time. Here you are mentioning a particular kind of condition with stronger constraints. And actually, it seems a very particular case. So I wonder if we can have like a family of conditions. Or perhaps devise some efficient condition that first checks if the argument is not *special*.
 
+> o: As you say, traditionally what we think of as guards, is a condition on some runtime value. Here I am trying to extend that notion and make it a condition on an analysis result, that will only become available at runtime. The idea being that we have an incomplete static analysis, that is completed at runtime, and the condition is on the delayed completion of the analysis. Efficiency is an additional concern.
+
 ### Issues
 
 Let's try to come up with an implementation strategy.
@@ -188,3 +190,5 @@ We probably do not want to keep a copy of the whole function for `delayedCheck`,
 In any case, we need to argue why it should be possible to complete the original analysis on the optimized version of `f`.
 
 > Guido: I got lost with the last 2 sentences. Anyway, what I see is that for this special cases, what we need is something that is not optimistic but precise, i.e, you know that foo will not abort. So you do not need the complex guard before calling the original function. I guess a guard is needed just to test that the argument is the same foo?
+
+> o: So I wouldn't call them special cases, because those are the cases that we are interested. I would like to find a generic model, where the simple guards are the special cases. Also what do you mean by "you know that foo will not abort"? We don't know what foo is. The question is, will a particular foo that we observe at runtime, adheres to the spec.
