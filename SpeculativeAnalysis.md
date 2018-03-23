@@ -112,7 +112,7 @@ Concretely, we could use the following spec:
 specWrapper <- function(contextInterference) {
     contextInterference()
     if (x != 1)
-        abort()
+        specViolation()
 }
 ```
 
@@ -123,7 +123,7 @@ To understand why, consider the following example:
 specWrapper <- function(contextInterference, arg) {
     contextInterference(arg)
     if (sentANetworkPacket())
-        abort()
+        specViolation()
 
 specWrapper(foo, highlySensitiveDoNotLeak)
 ```
@@ -131,9 +131,7 @@ specWrapper(foo, highlySensitiveDoNotLeak)
 More realistically, in the case of a compiler, we might want to assert that a function does not print anything, does not alter the heap, and so on.
 All of those are effects, which, when detected retroactively, can't be undone.
 
-On the other hand we can show, that a function satisfies a spec, by statically proving that the `specWrapper` does not abort.
-And, even though this is a static analysis, we can delay it and plug in the values dynamically.
-
+However, we could try to prove that a particular `foo` we observe at runtime, does satisfy the spec. For example using a static analysis that verifies that `specViolation` is unreachable.
 
 > Guido: I lost the discussion so I may be saying something stupid. But usually guards are simple enough that can be tested at run time. Here you are mentioning a particular kind of condition with stronger constraints. And actually, it seems a very particular case. So I wonder if we can have like a family of conditions. Or perhaps devise some efficient condition that first checks if the argument is not *special*.
 
@@ -142,11 +140,11 @@ And, even though this is a static analysis, we can delay it and plug in the valu
 ### Issues
 
 Let's try to come up with an implementation strategy.
-Given a static analysis `checkDoesNotAbort` which tries to statically prove that a given expression cannot reach `abort`.
+Given a static analysis `proveSpec` which tries to statically prove that a given expression cannot reach `specViolation`.
 
 ```
 delayedCheck = quote(specWrapper(unquote(foo), unquote(highlySensitiveDoNotLeak)))
-assume(checkDoesNotAbort(delayedSpec))
+assume(proveSpec(delayedSpec))
 foo(highlySensitiveDoNotLeak)
 ```
 
@@ -158,7 +156,7 @@ Thus, we get a less precise result than we would have gotten, if we would have k
 f <- function (foo) {
     GLOBAL <- 1
     delayedCheck = quote(specWrapper(unquote(foo), unquote(doNotLeak)))
-    assume(checkDoesNotAbort(delayedSpec))
+    assume(proveSpec(delayedSpec))
     foo(doNotLeak)
     return 0
 }
@@ -180,7 +178,7 @@ f <- function (foo) {
         GLOBAL <- 1
         specWrapper(unquote(foo), unquote(doNotLeak))
         return 0)
-    assume(checkDoesNotAbort(delayedCheck))
+    assume(proveSpec(delayedCheck))
     foo(doNotLeak)
     return 0
 }
