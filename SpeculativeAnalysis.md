@@ -27,7 +27,7 @@ f <- function(foo) {
   1
 }
 ```
->I think I'd use *guard* here instead of *assume* based on my understanding of both terms. Anyway, perhaps we are looking for a new type of a guard...
+>Guido: I think I'd use *guard* here instead of *assume* based on my understanding of both terms. Anyway, perhaps we are looking for a new type of a guard...
 
 That works, but is overly conservative.
 For example it will fail for `f(function()42)` even though the function we pass is in a sense well behaved too.
@@ -46,6 +46,7 @@ Let's call the sum of all conditions, such as `doesNotAlter`, the *spec* that `f
 Note, checking the spec is probably expensive.
 But, with `(foo == wellBehaved || doesNotAlter("x", foo))` there exists a check that is both efficient and as weak as possible.
 
+> Guido: We already mentioned this, but a cost model would be great for this kind of guards. Thinking loud I haven't seen studies of how much existing guards cost. May be interesting to know...
 
 ## Specs
 
@@ -133,6 +134,9 @@ All of those are effects, which, when detected retroactively, can't be undone.
 On the other hand we can show, that a function satisfies a spec, by statically proving that the `specWrapper` does not abort.
 And, even though this is a static analysis, we can delay it and plug in the values dynamically.
 
+
+> Guido: I lost the discussion so I may be saying something stupid. But usually guards are simple enough that can be tested at run time. Here you are mentioning a particular kind of condition with stronger constraints. And actually, it seems a very particular case. So I wonder if we can have like a family of conditions. Or perhaps devise some efficient condition that first checks if the argument is not *special*.
+
 ### Issues
 
 Let's try to come up with an implementation strategy.
@@ -182,3 +186,5 @@ f <- function (foo) {
 
 We probably do not want to keep a copy of the whole function for `delayedCheck`, but rather use the function itself.
 In any case, we need to argue why it should be possible to complete the original analysis on the optimized version of `f`.
+
+> Guido: I got lost with the last 2 sentences. Anyway, what I see is that for this special cases, what we need is something that is not optimistic but precise, i.e, you know that foo will not abort. So you do not need the complex guard before calling the original function. I guess a guard is needed just to test that the argument is the same foo?
