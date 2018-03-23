@@ -27,6 +27,7 @@ f <- function(foo) {
   1
 }
 ```
+>I think I'd use *guard* here instead of *assume* based on my understanding of both terms. Anyway, perhaps we are looking for a new type of a guard...
 
 That works, but is overly conservative.
 For example it will fail for `f(function()42)` even though the function we pass is in a sense well behaved too.
